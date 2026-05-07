@@ -11,20 +11,27 @@ private:
     string by;
     int id;
     string genre;
-    int count;
+    int popularity;
+    int playCount;
 public:
-    Track(int d, string t, string b, int i, string g, int c):duration(d), title(t), by(b), id(i), genre(g), count(c){}
+    Track(int d, string t, string b, int i, string g, int c):duration(d), title(t), by(b), id(i), genre(g), popularity(c), playCount(0){}
     virtual void display()=0;
     virtual void play(){
-        count++;
+        playCount++;
     }
     string formatDuration(int seconds){
-        int min=seconds/60000;
+        int min=seconds/60;
         int sec=seconds%60;
+        if(sec<10){
+            return to_string(min)+":0"+to_string(sec);
+        }
         return to_string(min)+":"+to_string(sec);
     }
     string getDuration(){
         return formatDuration(duration);
+    }
+    int getDurationSeconds(){
+        return duration;
     }
     string getTitle(){
         return title;
@@ -38,8 +45,11 @@ public:
     string getGenre(){
         return genre;
     }
-    int getCount(){
-        return count;
+    int getPopularity(){
+        return popularity;
+    }
+    int getPlayCount(){
+        return playCount;
     }
     virtual ~Track(){}
 };
@@ -91,6 +101,92 @@ void createUserFile(User &u){
 
 vector<Track*>tracks;
 
+bool comparePopularity(Track* a, Track* b){
+    return a->getPopularity() > b->getPopularity();
+}
+
+void merge(vector<Track*>& arr, int left, int mid, int right){
+    int n1=mid-left+1;
+    int n2=right-mid;
+    vector<Track*> L(n1);
+    vector<Track*> R(n2);
+    for(int i=0;i<n1;i++)
+        L[i]=arr[left+i];
+    for(int j=0;j<n2;j++)
+        R[j]=arr[mid+1+j];
+    int i=0;
+    int j=0;
+    int k=left;
+    while(i<n1 && j<n2){
+        if(comparePopularity(L[i],R[j])){
+            arr[k]=L[i];
+            i++;
+        }
+        else{
+            arr[k]=R[j];
+            j++;
+        }
+        k++;
+    }
+    while(i<n1){
+        arr[k]=L[i];
+        i++;
+        k++;
+    }
+    while(j<n2){
+        arr[k]=R[j];
+        j++;
+        k++;
+    }
+}
+
+void mergeSort(vector<Track*>& arr, int left, int right){
+    if(left>=right){
+        return;
+    }
+    int mid=left+(right-left)/2;
+    mergeSort(arr,left,mid);
+    mergeSort(arr,mid+1,right);
+    merge(arr,left,mid,right);
+}
+
+void showTrendingSongs(vector<Track*>& tracks){
+    if(tracks.empty()){
+        cout<<"No songs loaded!\n";
+        return;
+    }
+    mergeSort(tracks, 0, tracks.size()-1);
+    cout<<"\n=== Trending Songs ===\n";
+    for(int i=0;i<10 && i<tracks.size();i++){
+        cout<<i+1<<". "
+            <<tracks[i]->getTitle()
+            <<" by "
+            <<tracks[i]->getBy()
+            <<" | Popularity: "
+            <<tracks[i]->getPopularity()
+            <<endl;
+    }
+}
+
+void searchSong(vector<Track*>& tracks){
+    string name;
+    cin.ignore();
+    cout<<"Enter song title: ";
+    getline(cin,name);
+    bool found=false;
+    for(auto t:tracks){
+        if(t->getTitle()==name){
+            cout<<"\nSong found!\n";
+            t->display();
+            found=true;
+            break;
+        }
+    }
+    if(!found){
+        cout<<"Song not found!\n";
+    }
+}
+
 int safeStoi(string s){
     try{
         if(s.empty()){
@@ -115,51 +211,62 @@ float safeStof(string s){
     }
 }
 
-void loadFromFile(vector<Track*>& tracks) {
+void loadFromFile(vector<Track*>& tracks){
     ifstream file("tracks_clean.txt");
     if(!file.is_open()){
         cout<<"Error opening file!\n";
         return;
     }
     string line;
-    while(getline(file, line)) {
-        if (line.empty()) continue;
+    while(getline(file,line)){
+        if(line.empty())
+            continue;
         stringstream ss(line);
+        string id;
+        string title;
+        string artist;
+        string genre;
+        string album;
         string temp;
-        string id, title, artist, genre, album;
-        int popularity, duration;
-        float danceability, energy, acousticness, tempo;
-        getline(ss, id, '|');
-        getline(ss, title, '|');
-        getline(ss, artist, '|');
-        getline(ss, temp, '|'); 
+        int popularity;
+        int duration;
+        float danceability;
+        float energy;
+        float acousticness;
+        float tempo;
+        getline(ss,id,'|');
+        getline(ss,title,'|');
+        getline(ss,artist,'|');
+        getline(ss,genre,'|');
+        getline(ss,temp,'|');
         popularity=safeStoi(temp);
-        getline(ss, genre, '|');
-        getline(ss, album, '|');
-        getline(ss, temp, '|'); 
+        getline(ss,album,'|');
+        getline(ss,temp,'|');
         danceability=safeStof(temp);
-        getline(ss, temp, '|'); 
-        energy=stof(temp);
-        getline(ss, temp, '|'); 
+        getline(ss,temp,'|');
+        energy=safeStof(temp);
+        getline(ss,temp,'|');
         acousticness=safeStof(temp);
-        getline(ss, temp, '|'); 
-        tempo=stof(temp);
-        getline(ss, temp, '|'); 
+        getline(ss,temp,'|');
+        tempo=safeStof(temp);
+        getline(ss,temp,'|');
         duration=safeStoi(temp);
-        int intID=safeStoi(id);
         tracks.push_back(
             new Song(
                 duration,
                 title,
                 artist,
-                intID,
+                tracks.size()+1,
                 genre,
-                popularity, 
+                popularity,
                 album
             )
         );
     }
+
     file.close();
+
+    cout<<"Loaded "<<tracks.size()<<" tracks.\n";
 }
 
 bool userExists(string username){
@@ -224,8 +331,10 @@ void mainMenu(string username){
         cout<<"3.Create playlist\n";
         cout<<"4.Add song to playlist\n";
         cout<<"5.Play playlist\n";
-        cout<<"6.Account details (coming soon)\n";
-        cout<<"7.Exit\n";
+        cout<<"6.Sort songs\n";
+        cout<<"7.Search song\n";
+        cout<<"8.Account details\n";
+        cout<<"9.Exit\n";
         cout<<"Enter choice: ";
         cin>>ch;
         switch(ch){
@@ -235,7 +344,7 @@ void mainMenu(string username){
                 break;
             case 2:
                 cout<<"Adding song to queue...\n";
-                // TODO: queue (Level 3)
+                // TODO: queue 
                 break;
             case 3:
                 cout<<"Creating playlist...\n";
@@ -250,10 +359,15 @@ void mainMenu(string username){
                 // TODO: playlist traversal
                 break;
             case 6:
-                cout<<"Account details coming soon...\n";
-                // future: graphs/maps
+                showTrendingSongs(tracks);
                 break;
             case 7:
+                searchSong(tracks);
+                break;
+            case 8:
+                cout<<"Account details coming soon...\n";
+                break;
+            case 9:
                 cout<<"Exiting AlgoRhythm...\n";
                 return;
             default:
@@ -302,9 +416,9 @@ void authMenu(){
 }
 
 int main(){
-    authMenu();
     loadFromFile(tracks);
-    for(auto t:tracks){
+    authMenu();
+    for(auto t: tracks){
         delete t;
     }
     tracks.clear();
