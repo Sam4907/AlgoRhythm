@@ -54,4 +54,6 @@ AlgoRhythm/
 - Dynamic Memory Allocation
 - Searching and Sorting Algorithms
 - Data Structure Implementation
-```
+
+## Author
+Developed by Sameeha Yasmin (samyasmin49@gmail.com)
